@@ -28,15 +28,19 @@ public final class MonitorService extends Service {
     private BluetoothProfile a2dp;
     private boolean registered;
     private final BluetoothProfile.ServiceListener profileListener = new BluetoothProfile.ServiceListener() {
-        @Override public void onServiceConnected(int profile, BluetoothProfile proxy) {
+        @Override
+        public void onServiceConnected(int profile, BluetoothProfile proxy) {
             a2dp = proxy;
             if (profile == BluetoothProfile.A2DP) checkCurrentConnection();
         }
-        @Override public void onServiceDisconnected(int profile) { a2dp = null; }
+
+        @Override
+        public void onServiceDisconnected(int profile) { a2dp = null; }
     };
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
+        @Override
+        public void onReceive(Context context, Intent intent) {
             if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return;
             BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
             String selected = CardState.prefs(context).getString(CardState.ADDRESS, null);
@@ -47,25 +51,32 @@ public final class MonitorService extends Service {
                 if (state == BluetoothProfile.STATE_CONNECTED) {
                     CardState.prefs(context).edit().putBoolean(CardState.CONNECTED, true).apply();
                     BatteryWidget.refresh(context);
+                    LiveIslandNotifier.show(context, false);
                     PopupCard.show(context, false);
                 } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                     CardState.prefs(context).edit().putBoolean(CardState.CONNECTED, false).putInt(CardState.BATTERY, -1).apply();
                     BatteryWidget.refresh(context);
+                    LiveIslandNotifier.cancel(context);
+                    PopupCard.hide();
                 }
             } else if (BATTERY_ACTION.equals(action)) {
                 int level = intent.getIntExtra(BATTERY_EXTRA, -1);
                 if (level < 0 || level > 100) level = -1;
                 CardState.prefs(context).edit().putInt(CardState.BATTERY, level).apply();
                 BatteryWidget.refresh(context);
-                if (CardState.connected(context)) PopupCard.updateBattery(context);
+                if (CardState.connected(context)) {
+                    PopupCard.updateBattery(context);
+                    LiveIslandNotifier.update(context);
+                }
             }
         }
     };
 
-    @Override public void onCreate() {
+    @Override
+    public void onCreate() {
         super.onCreate();
         NotificationManager notifications = getSystemService(NotificationManager.class);
-        notifications.createNotificationChannel(new NotificationChannel("monitor", "FreeBuds Card", NotificationManager.IMPORTANCE_LOW));
+        notifications.createNotificationChannel(new NotificationChannel("monitor", "Фоновое отслеживание", NotificationManager.IMPORTANCE_LOW));
         Intent launch = new Intent(this, MainActivity.class);
         PendingIntent click = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification = new Notification.Builder(this, "monitor")
@@ -101,14 +112,22 @@ public final class MonitorService extends Service {
         CardState.prefs(this).edit().putBoolean(CardState.CONNECTED, found)
                 .putInt(CardState.BATTERY, found ? CardState.battery(this) : -1).apply();
         BatteryWidget.refresh(this);
+        if (found) {
+            LiveIslandNotifier.show(this, false);
+        } else {
+            LiveIslandNotifier.cancel(this);
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
     @Override public IBinder onBind(Intent intent) { return null; }
 
-    @Override public void onDestroy() {
+    @Override
+    public void onDestroy() {
         if (registered) unregisterReceiver(receiver);
         if (adapter != null && a2dp != null) adapter.closeProfileProxy(BluetoothProfile.A2DP, a2dp);
+        LiveIslandNotifier.cancel(this);
+        PopupCard.hide();
         CardState.prefs(this).edit().putBoolean(CardState.CONNECTED, false).putInt(CardState.BATTERY, -1).apply();
         BatteryWidget.refresh(this);
         super.onDestroy();

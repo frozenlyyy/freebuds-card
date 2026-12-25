@@ -2,13 +2,13 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'dev.local.freebudscard'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'dev.local.freebudscard'
         minSdk 31
-        targetSdk 35
-        versionCode 3
-        versionName '0.3'
+        targetSdk 36
+        versionCode 4
+        versionName '0.4'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

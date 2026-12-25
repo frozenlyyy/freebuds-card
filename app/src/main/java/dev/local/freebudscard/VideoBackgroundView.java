@@ -11,19 +11,39 @@ import android.view.TextureView;
 
 import java.io.IOException;
 
-/** Muted, looping video behind the connection card. */
+/** Muted video layer inside the Dynamic Island card with crop support and duration callbacks. */
 final class VideoBackgroundView extends TextureView implements TextureView.SurfaceTextureListener {
-    private MediaPlayer player;
+    interface Listener {
+        void onVideoPrepared(int durationMs);
+        void onVideoCompleted();
+        void onVideoFailed();
+    }
 
-    VideoBackgroundView(Context context) {
+    private MediaPlayer player;
+    private Listener listener;
+
+    VideoBackgroundView(Context context, Listener listener) {
         super(context);
+        this.listener = listener;
         setOpaque(false);
         setSurfaceTextureListener(this);
     }
 
-    @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
+    void setLoopVideo(boolean looping) {
+        if (player != null) {
+            try {
+                player.setLooping(looping);
+            } catch (IllegalStateException ignored) { }
+        }
+    }
+
+    @Override
+    public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
         String saved = CardState.prefs(getContext()).getString(CardState.VIDEO_URI, null);
-        if (saved == null) return;
+        if (saved == null) {
+            notifyFailed();
+            return;
+        }
         applyCrop();
         try {
             player = new MediaPlayer();
@@ -31,32 +51,57 @@ final class VideoBackgroundView extends TextureView implements TextureView.Surfa
             player.setSurface(surface);
             surface.release();
             player.setDataSource(getContext(), Uri.parse(saved));
-            player.setLooping(true);
+            player.setLooping(false);
             player.setVolume(0f, 0f);
-            player.setOnPreparedListener(MediaPlayer::start);
-            player.setOnErrorListener((mp, what, extra) -> { releasePlayer(); return true; });
+            player.setOnVideoSizeChangedListener((mp, vw, vh) -> applyCrop());
+            player.setOnPreparedListener(mp -> {
+                applyCrop();
+                int duration = mp.getDuration();
+                if (listener != null) listener.onVideoPrepared(duration);
+                mp.start();
+            });
+            player.setOnCompletionListener(mp -> {
+                if (listener != null) listener.onVideoCompleted();
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                releasePlayer();
+                notifyFailed();
+                return true;
+            });
             player.prepareAsync();
         } catch (IOException | RuntimeException error) {
             releasePlayer();
+            notifyFailed();
         }
     }
 
-    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
+    @Override
+    public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
         applyCrop();
     }
 
-    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+    @Override
+    public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
         releasePlayer();
         return true;
     }
 
-    @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) { }
+    @Override
+    public void onSurfaceTextureUpdated(SurfaceTexture texture) { }
 
     void releasePlayer() {
+        listener = null;
         if (player != null) {
-            player.release();
+            try {
+                player.release();
+            } catch (RuntimeException ignored) { }
             player = null;
         }
+    }
+
+    private void notifyFailed() {
+        Listener current = listener;
+        if (current != null) current.onVideoFailed();
     }
 
     private void applyCrop() {
