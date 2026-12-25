@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="18dp"
+    android:background="@drawable/card_background">
+    <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="FreeBuds 5i" android:textSize="17sp" android:textStyle="bold" android:textColor="#17221E" />
+    <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:text="Не подключены" android:textSize="12sp" android:textColor="#687670" />
+    <TextView android:id="@+id/widget_battery" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="14dp" android:text="Заряд наушников —" android:textSize="15sp" android:textColor="#17221E" />
+</LinearLayout>
