@@ -97,7 +97,7 @@ public final class VideoCropActivity extends Activity {
         } catch (RuntimeException error) {
             return null;
         } finally {
-            try { retriever.release(); } catch (RuntimeException ignored) { }
+            try { retriever.release(); } catch (Exception ignored) { }
         }
     }
 
