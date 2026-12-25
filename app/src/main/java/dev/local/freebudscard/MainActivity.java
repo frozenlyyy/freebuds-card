@@ -15,7 +15,9 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.app.AlertDialog;
 
@@ -25,6 +27,8 @@ import java.util.Set;
 
 public final class MainActivity extends Activity {
     private TextView status;
+    private TextView videoStatus;
+    private static final int PICK_VIDEO = 3;
     private final int ink = Color.rgb(23, 34, 30);
 
     @Override public void onCreate(Bundle state) {
@@ -48,8 +52,14 @@ public final class MainActivity extends Activity {
         bg.setColor(Color.WHITE);
         bg.setCornerRadius(dp(24));
         preview.setBackground(bg);
-        EarbudsView image = new EarbudsView(this);
-        preview.addView(image, new LinearLayout.LayoutParams(dp(105), dp(88)));
+        ImageView image = new ImageView(this);
+        image.setImageResource(R.drawable.freebuds_black_earbuds);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.addView(image, new LinearLayout.LayoutParams(dp(66), dp(76)));
+        ImageView caseImage = new ImageView(this);
+        caseImage.setImageResource(R.drawable.freebuds_black_case);
+        caseImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.addView(caseImage, new LinearLayout.LayoutParams(dp(66), dp(76)));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setPadding(dp(12), 0, 0, 0);
@@ -64,6 +74,9 @@ public final class MainActivity extends Activity {
         addButton(root, "1. Выбрать наушники", this::chooseDevice);
         addButton(root, "2. Разрешить всплывающее окно", this::requestOverlay);
         addButton(root, "3. Включить отслеживание", this::startMonitor);
+        addButton(root, "Выбрать видео для карточки", this::chooseVideo);
+        addButton(root, "Настроить область видео", this::editCrop);
+        addButton(root, "Убрать видео", this::clearVideo);
         addButton(root, "Показать пример карточки", () -> PopupCard.show(this, true));
         addButton(root, "Остановить отслеживание", () -> {
             stopService(new Intent(this, MonitorService.class));
@@ -75,11 +88,55 @@ public final class MainActivity extends Activity {
         note.setTextColor(Color.rgb(100, 115, 107));
         note.setPadding(0, dp(24), 0, 0);
         root.addView(note);
-        setContentView(root);
+        videoStatus = label("", 13, false);
+        videoStatus.setTextColor(Color.rgb(100, 115, 107));
+        videoStatus.setPadding(0, dp(12), 0, 0);
+        root.addView(videoStatus);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        setContentView(scroll);
         updateStatus();
     }
 
     @Override protected void onResume() { super.onResume(); if (status != null) updateStatus(); }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_VIDEO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            CardState.prefs(this).edit().putString(CardState.VIDEO_URI, uri.toString())
+                    .remove(CardState.CROP_LEFT).remove(CardState.CROP_TOP)
+                    .remove(CardState.CROP_WIDTH).remove(CardState.CROP_HEIGHT).apply();
+            updateStatus();
+            startActivity(new Intent(this, VideoCropActivity.class));
+        } catch (SecurityException error) {
+            message("Нет доступа к видео. Выберите локальный файл через системный проводник.");
+        }
+    }
+
+    private void chooseVideo() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("video/*");
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(pick, PICK_VIDEO);
+    }
+
+    private void editCrop() {
+        if (CardState.prefs(this).getString(CardState.VIDEO_URI, null) == null) {
+            message("Сначала выберите видео."); return;
+        }
+        startActivity(new Intent(this, VideoCropActivity.class));
+    }
+
+    private void clearVideo() {
+        CardState.prefs(this).edit().remove(CardState.VIDEO_URI).remove(CardState.CROP_LEFT)
+                .remove(CardState.CROP_TOP).remove(CardState.CROP_WIDTH).remove(CardState.CROP_HEIGHT).apply();
+        updateStatus();
+    }
 
     private void chooseDevice() {
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -130,6 +187,8 @@ public final class MainActivity extends Activity {
         String selected = CardState.prefs(this).getString(CardState.ADDRESS, null);
         status.setText(selected == null ? "Наушники не выбраны" :
                 (CardState.connected(this) ? "Подключены · заряд " + CardState.batteryText(this) : "Выбраны · не подключены"));
+        if (videoStatus != null) videoStatus.setText(CardState.prefs(this).getString(CardState.VIDEO_URI, null) == null
+                ? "Фон карточки: без видео" : "Фон карточки: своё видео");
     }
 
     private void addButton(LinearLayout root, String text, Runnable action) {

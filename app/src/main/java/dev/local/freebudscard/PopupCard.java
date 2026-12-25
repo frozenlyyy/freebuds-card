@@ -11,6 +11,8 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,6 +20,7 @@ import android.widget.Toast;
 final class PopupCard {
     private static View active;
     private static TextView batteryText;
+    private static VideoBackgroundView video;
     private static WindowManager window;
     private static final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -30,41 +33,47 @@ final class PopupCard {
             }
             dismiss();
             window = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
-            LinearLayout card = new LinearLayout(app);
-            card.setOrientation(LinearLayout.HORIZONTAL);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setPadding(dp(app, 12), dp(app, 10), dp(app, 14), dp(app, 10));
+            FrameLayout card = new FrameLayout(app);
             card.setElevation(dp(app, 16));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.rgb(19, 24, 23));
-            bg.setCornerRadius(dp(app, 32));
-            card.setBackground(bg);
-            EarbudsView earbuds = new EarbudsView(app);
-            card.addView(earbuds, new LinearLayout.LayoutParams(dp(app, 84), dp(app, 70)));
-            LinearLayout details = new LinearLayout(app);
-            details.setOrientation(LinearLayout.VERTICAL);
-            details.setPadding(dp(app, 10), 0, 0, 0);
-            TextView title = new TextView(app);
-            title.setText(CardState.name(app));
-            title.setTextSize(16);
-            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            title.setTextColor(Color.WHITE);
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(0xFF171D1B);
+            background.setCornerRadius(dp(app, 26));
+            card.setBackground(background);
+            card.setClipToOutline(true);
+
+            if (CardState.prefs(app).getString(CardState.VIDEO_URI, null) != null) {
+                video = new VideoBackgroundView(app);
+                card.addView(video, new FrameLayout.LayoutParams(-1, -1));
+                View shade = new View(app);
+                shade.setBackgroundColor(0x66000000);
+                card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+            }
+
+            LinearLayout content = new LinearLayout(app);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(app, 15), dp(app, 12), dp(app, 15), dp(app, 13));
+            card.addView(content, new FrameLayout.LayoutParams(-1, -1));
+
+            TextView title = text(app, CardState.name(app), 15, Color.WHITE, true);
             title.setMaxLines(1);
             title.setEllipsize(TextUtils.TruncateAt.END);
-            details.addView(title);
-            TextView state = new TextView(app);
-            state.setText(demo && !CardState.connected(app) ? "Пример карточки" : "Подключены");
-            state.setTextSize(12);
-            state.setTextColor(Color.rgb(170, 183, 176));
-            state.setPadding(0, dp(app, 3), 0, 0);
-            details.addView(state);
-            batteryText = new TextView(app);
-            batteryText.setText("Заряд  " + CardState.batteryText(app));
-            batteryText.setTextSize(13);
-            batteryText.setTextColor(Color.rgb(153, 226, 187));
-            batteryText.setPadding(0, dp(app, 6), 0, 0);
-            details.addView(batteryText);
-            card.addView(details, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            content.addView(title);
+            TextView state = text(app, demo && !CardState.connected(app) ? "Пример карточки" : "Подключены", 11,
+                    0xFFDCE6E0, false);
+            state.setPadding(0, dp(app, 1), 0, dp(app, 6));
+            content.addView(state);
+
+            LinearLayout products = new LinearLayout(app);
+            products.setOrientation(LinearLayout.HORIZONTAL);
+            content.addView(products, new LinearLayout.LayoutParams(-1, 0, 1f));
+            LinearLayout earbuds = product(app, R.drawable.freebuds_black_earbuds, "Наушники", true);
+            LinearLayout chargeCase = product(app, R.drawable.freebuds_black_case, "Кейс", false);
+            LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -1, 1f);
+            left.rightMargin = dp(app, 6);
+            products.addView(earbuds, left);
+            LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -1, 1f);
+            right.leftMargin = dp(app, 6);
+            products.addView(chargeCase, right);
 
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -74,38 +83,70 @@ final class PopupCard {
             params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             params.x = 0;
             params.y = dp(app, 6);
-            params.width = Math.min(app.getResources().getDisplayMetrics().widthPixels - dp(app, 32), dp(app, 340));
+            params.width = Math.min(app.getResources().getDisplayMetrics().widthPixels - dp(app, 24), dp(app, 340));
+            params.height = dp(app, 220);
             try {
                 window.addView(card, params);
                 active = card;
-                card.setAlpha(0f);
-                card.setTranslationY(-dp(app, 22));
-                card.animate().alpha(1f).translationY(0f).setDuration(280).start();
                 card.setOnClickListener(v -> dismiss());
-                handler.postDelayed(() -> {
-                    if (active == card) card.animate().alpha(0f).translationY(-dp(app, 18)).setDuration(220)
-                            .withEndAction(PopupCard::dismiss).start();
-                }, 4200);
+                handler.postDelayed(() -> { if (active == card) dismiss(); }, 5200);
             } catch (RuntimeException ignored) {
+                if (video != null) video.releasePlayer();
                 active = null;
                 batteryText = null;
+                video = null;
+                window = null;
             }
         });
     }
 
+    private static LinearLayout product(Context context, int imageId, String label, boolean isEarbuds) {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView image = new ImageView(context);
+        image.setImageResource(imageId);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(0xCFE8EEEA);
+        panel.setCornerRadius(dp(context, 16));
+        image.setBackground(panel);
+        image.setPadding(dp(context, 3), dp(context, 3), dp(context, 3), dp(context, 3));
+        column.addView(image, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TextView name = text(context, label, 11, 0xFFDEE8E2, false);
+        name.setPadding(0, dp(context, 5), 0, 0);
+        column.addView(name);
+        TextView charge = text(context, isEarbuds ? CardState.batteryText(context) : "—", 17,
+                Color.WHITE, true);
+        column.addView(charge);
+        if (isEarbuds) batteryText = charge;
+        return column;
+    }
+
     static void updateBattery(Context context) {
         handler.post(() -> {
-            if (batteryText != null) batteryText.setText("Заряд  " + CardState.batteryText(context));
+            if (batteryText != null) batteryText.setText(CardState.batteryText(context));
         });
     }
 
     private static void dismiss() {
+        if (video != null) video.releasePlayer();
         if (active != null && window != null) {
             try { window.removeViewImmediate(active); } catch (RuntimeException ignored) { }
         }
         active = null;
         batteryText = null;
+        video = null;
         window = null;
+    }
+
+    private static TextView text(Context context, String value, int sp, int color, boolean bold) {
+        TextView view = new TextView(context);
+        view.setText(value);
+        view.setTextSize(sp);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
     }
 
     private static int dp(Context context, float value) {

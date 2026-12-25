@@ -9,6 +9,11 @@ final class CardState {
     static final String NAME = "name";
     static final String CONNECTED = "connected";
     static final String BATTERY = "battery";
+    static final String VIDEO_URI = "video_uri";
+    static final String CROP_LEFT = "crop_left";
+    static final String CROP_TOP = "crop_top";
+    static final String CROP_WIDTH = "crop_width";
+    static final String CROP_HEIGHT = "crop_height";
 
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
