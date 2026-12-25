@@ -115,10 +115,10 @@ final class LiveIslandNotifier {
         }
 
         if (Build.VERSION.SDK_INT >= 36) {
-            builder.setRequestPromotedOngoing(true);
             builder.setShortCriticalText(chipText);
             Bundle extras = new Bundle();
-            extras.putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true);
+            // Android 16/17 framework extra key (Notification.EXTRA_REQUEST_PROMOTED_ONGOING)
+            extras.putBoolean("android.requestPromotedOngoing", true);
             builder.addExtras(extras);
 
             if (hasBattery) {
