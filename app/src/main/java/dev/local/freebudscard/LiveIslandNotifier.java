@@ -21,11 +21,6 @@ import android.provider.Settings;
 /**
  * Posts a native Android 16/17 Promoted Ongoing ("Live Updates") notification
  * that ColorOS 16/17 maps directly into the system Fluid Cloud / Dynamic Island.
- *
- * Note: Android 16+ strictly prohibits custom RemoteViews or VideoViews inside
- * promoted Live Update capsules, so this handles the real system Dynamic Island
- * pill while PopupCard handles the optional full-bleed video reveal anchored
- * around the camera cutout.
  */
 final class LiveIslandNotifier {
     static final String CHANNEL_ID = "freebuds_live_island";
@@ -76,13 +71,14 @@ final class LiveIslandNotifier {
         String name = CardState.name(app);
         String batteryText = CardState.batteryText(app);
         boolean hasBattery = battery >= 0 && battery <= 100;
+        boolean hasVideo = CardState.prefs(app).getString(CardState.VIDEO_URI, null) != null;
 
-        String title = name;
+        // Compact single-line subtitle so ColorOS 17 Fluid Cloud never wraps "%" onto a second line
         String text;
         if (demo && !CardState.connected(app)) {
-            text = hasBattery ? ("Пример · заряд " + batteryText) : "Пример · нажмите для видео-острова";
+            text = hasBattery ? ("Пример · " + batteryText) : "Пример подключения";
         } else {
-            text = hasBattery ? ("Подключены · наушники " + batteryText) : "Подключены · нажмите для карточки";
+            text = hasBattery ? ("Подключены · " + batteryText) : "Подключены";
         }
         String chipText = hasBattery ? batteryText : "5i";
 
@@ -98,7 +94,7 @@ final class LiveIslandNotifier {
 
         Notification.Builder builder = new Notification.Builder(app, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_earbuds)
-                .setContentTitle(title)
+                .setContentTitle(name)
                 .setContentText(text)
                 .setContentIntent(tapPending)
                 .setOngoing(true)
@@ -106,7 +102,7 @@ final class LiveIslandNotifier {
                 .setColorized(false)
                 .setCategory(Notification.CATEGORY_STATUS)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(new Notification.Action.Builder((Icon) null, "Карточка", tapPending).build())
+                .addAction(new Notification.Action.Builder((Icon) null, hasVideo ? "Видео" : "Карточка", tapPending).build())
                 .addAction(new Notification.Action.Builder((Icon) null, "Скрыть", dismissPending).build());
 
         Bitmap largeIcon = loadLargeIcon(app);
@@ -122,10 +118,12 @@ final class LiveIslandNotifier {
             builder.addExtras(extras);
 
             if (hasBattery) {
+                int barColor = battery <= 20 ? 0xFFFF453A : 0xFF34C759;
                 Notification.ProgressStyle style = new Notification.ProgressStyle()
                         .setStyledByProgress(true)
                         .setProgress(battery)
-                        .addProgressSegment(new Notification.ProgressStyle.Segment(100).setColor(0xFF34C759));
+                        .setProgressTrackerIcon(Icon.createWithResource(app, R.drawable.ic_charge_dot))
+                        .addProgressSegment(new Notification.ProgressStyle.Segment(100).setColor(barColor));
                 builder.setStyle(style);
             }
         }
@@ -173,9 +171,7 @@ final class LiveIslandNotifier {
 
     private static Bitmap loadLargeIcon(Context context) {
         try {
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = 4;
-            return BitmapFactory.decodeResource(context.getResources(), R.drawable.freebuds_black_earbuds, opts);
+            return BitmapFactory.decodeResource(context.getResources(), R.drawable.freebuds_island_icon);
         } catch (RuntimeException ignored) {
             return null;
         }

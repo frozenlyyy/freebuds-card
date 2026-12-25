@@ -243,9 +243,9 @@ public final class MainActivity extends Activity {
                 (CardState.connected(this) ? "Подключены · заряд " + CardState.batteryText(this) : "Выбраны · не подключены"));
         if (islandStatus != null) {
             boolean promoted = LiveIslandNotifier.canPostLiveIsland(this);
-            islandStatus.setText(promoted
-                    ? "Системный Dynamic Island (Live Updates): включён"
-                    : "Системный Dynamic Island (Live Updates): нужно разрешить в пункте 2");
+            boolean overlay = Settings.canDrawOverlays(this);
+            islandStatus.setText("Dynamic Island (Fluid Cloud): " + (promoted ? "включён" : "нужно разрешить (п. 2)")
+                    + "\nВидео-остров поверх экрана: " + (overlay ? "разрешён" : "нужно разрешить (п. 3)"));
         }
         if (videoStatus != null) {
             videoStatus.setText(CardState.prefs(this).getString(CardState.VIDEO_URI, null) == null
@@ -257,8 +257,17 @@ public final class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText(text);
         button.setAllCaps(false);
+        button.setTextColor(ink);
+        button.setTextSize(14);
+        button.setPadding(dp(16), dp(12), dp(16), dp(12));
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(0xFFE6ECE9);
+        btnBg.setCornerRadius(dp(14));
+        button.setBackground(btnBg);
         button.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(50));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(10);
         root.addView(button, params);
     }

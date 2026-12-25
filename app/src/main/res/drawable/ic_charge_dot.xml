@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Clean minimalist battery charge bolt for Fluid Cloud progress bar tracker -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.6,3.5 L6.8,13.0 L11.5,13.0 L10.4,20.5 L17.2,11.0 L12.5,11.0 Z" />
+</vector>

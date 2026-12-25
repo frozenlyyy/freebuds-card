@@ -94,10 +94,21 @@ final class PopupCard {
             LinearLayout header = new LinearLayout(app);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
+            header.setPadding(dp(app, 2), 0, dp(app, 2), dp(app, 4));
             TextView title = text(app, CardState.name(app), 14, Color.WHITE, true);
             title.setMaxLines(1);
             title.setEllipsize(TextUtils.TruncateAt.END);
             header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            View dot = new View(app);
+            GradientDrawable dotBg = new GradientDrawable();
+            dotBg.setShape(GradientDrawable.OVAL);
+            dotBg.setColor(0xFF34C759);
+            dot.setBackground(dotBg);
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(app, 6), dp(app, 6));
+            dotLp.rightMargin = dp(app, 5);
+            header.addView(dot, dotLp);
+
             TextView state = text(app, demo && !CardState.connected(app) ? "Пример" : "Подключены", 11,
                     0xFFD0DDD6, false);
             header.addView(state);
@@ -105,16 +116,17 @@ final class PopupCard {
 
             LinearLayout products = new LinearLayout(app);
             products.setOrientation(LinearLayout.HORIZONTAL);
-            products.setPadding(0, dp(app, 4), 0, 0);
+            products.setGravity(Gravity.BOTTOM);
+            products.setPadding(dp(app, 4), dp(app, 2), dp(app, 4), 0);
             content.addView(products, new LinearLayout.LayoutParams(-1, 0, 1f));
 
             LinearLayout earbuds = product(app, R.drawable.freebuds_black_earbuds, "Наушники", true);
             LinearLayout chargeCase = product(app, R.drawable.freebuds_black_case, "Кейс", false);
             LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -1, 1f);
-            left.rightMargin = dp(app, 6);
+            left.rightMargin = dp(app, 8);
             products.addView(earbuds, left);
             LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -1, 1f);
-            right.leftMargin = dp(app, 6);
+            right.leftMargin = dp(app, 8);
             products.addView(chargeCase, right);
 
             final boolean[] revealed = {false};
@@ -275,11 +287,15 @@ final class PopupCard {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        // Pure transparent ImageView: no light background panel, no halo around earbuds or case
+        // Pure transparent ImageView: no light background panel, no halo around earbuds or case.
+        // Optical padding balances the wider earbuds silhouette with the rounder open case.
         ImageView image = new ImageView(context);
         image.setImageResource(imageId);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setBackground(null);
+        int hPad = isEarbuds ? dp(context, 4) : dp(context, 8);
+        int vPad = isEarbuds ? dp(context, 4) : dp(context, 2);
+        image.setPadding(hPad, vPad, hPad, vPad);
         column.addView(image, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         TextView name = text(context, label, 11, 0xFFE2ECE7, false);
