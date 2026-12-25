@@ -88,7 +88,8 @@ public final class MainActivity extends Activity {
         addButton(root, "Выбрать видео для острова", this::chooseVideo);
         addButton(root, "Настроить область видео", this::editCrop);
         addButton(root, "Убрать видео", this::clearVideo);
-        addButton(root, "Показать пример (Island + видео)", this::showDemo);
+        addButton(root, "Показать Dynamic Island (Fluid Cloud)", this::showFluidCloudDemo);
+        addButton(root, "Показать видео-остров", this::showVideoCardDemo);
         addButton(root, "Остановить отслеживание", () -> {
             stopService(new Intent(this, MonitorService.class));
             LiveIslandNotifier.cancel(this);
@@ -143,12 +144,21 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showDemo() {
+    private void showFluidCloudDemo() {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+            return;
+        }
+        if (!LiveIslandNotifier.canPostLiveIsland(this)) {
+            message("Включите Fluid Cloud / Живые уведомления для FreeBuds Card в п. 2");
+            LiveIslandNotifier.openLiveIslandSettings(this);
+            return;
         }
         LiveIslandNotifier.show(this, true);
+    }
+
+    private void showVideoCardDemo() {
         PopupCard.show(this, true);
     }
 

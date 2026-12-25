@@ -52,7 +52,9 @@ public final class MonitorService extends Service {
                     CardState.prefs(context).edit().putBoolean(CardState.CONNECTED, true).apply();
                     BatteryWidget.refresh(context);
                     LiveIslandNotifier.show(context, false);
-                    PopupCard.show(context, false);
+                    if (CardState.prefs(context).getString(CardState.VIDEO_URI, null) != null) {
+                        PopupCard.show(context, false);
+                    }
                 } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                     CardState.prefs(context).edit().putBoolean(CardState.CONNECTED, false).putInt(CardState.BATTERY, -1).apply();
                     BatteryWidget.refresh(context);

@@ -58,6 +58,16 @@ final class LiveIslandNotifier {
     }
 
     static void show(Context context, boolean demo) {
+        post(context, demo, false);
+    }
+
+    static void update(Context context) {
+        if (CardState.connected(context)) {
+            post(context, false, true);
+        }
+    }
+
+    private static void post(Context context, boolean demo, boolean silentUpdate) {
         Context app = context.getApplicationContext();
         if (Build.VERSION.SDK_INT >= 33
                 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -67,6 +77,27 @@ final class LiveIslandNotifier {
         if (nm == null) return;
         ensureChannel(nm);
 
+        Notification notification = buildNotification(app, demo, silentUpdate, true);
+        if (Build.VERSION.SDK_INT >= 36 && !notification.hasPromotableCharacteristics()) {
+            // Safe fallback without custom tracker icon in case OEM rejects it
+            notification = buildNotification(app, demo, silentUpdate, false);
+        }
+
+        nm.notify(NOTIFICATION_ID, notification);
+
+        if (pendingDemoCancel != null) {
+            handler.removeCallbacks(pendingDemoCancel);
+            pendingDemoCancel = null;
+        }
+        if (demo && !CardState.connected(app)) {
+            pendingDemoCancel = () -> {
+                if (!CardState.connected(app)) cancel(app);
+            };
+            handler.postDelayed(pendingDemoCancel, 12000L);
+        }
+    }
+
+    private static Notification buildNotification(Context app, boolean demo, boolean silentUpdate, boolean withTrackerIcon) {
         int battery = CardState.battery(app);
         String name = CardState.name(app);
         String batteryText = CardState.batteryText(app);
@@ -76,7 +107,7 @@ final class LiveIslandNotifier {
         // Compact single-line subtitle so ColorOS 17 Fluid Cloud never wraps "%" onto a second line
         String text;
         if (demo && !CardState.connected(app)) {
-            text = hasBattery ? ("Пример · " + batteryText) : "Пример подключения";
+            text = hasBattery ? ("Пример · " + batteryText) : "Пример · подключены";
         } else {
             text = hasBattery ? ("Подключены · " + batteryText) : "Подключены";
         }
@@ -98,14 +129,14 @@ final class LiveIslandNotifier {
                 .setContentText(text)
                 .setContentIntent(tapPending)
                 .setOngoing(true)
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(silentUpdate)
                 .setColorized(false)
                 .setCategory(Notification.CATEGORY_STATUS)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(new Notification.Action.Builder((Icon) null, hasVideo ? "Видео" : "Карточка", tapPending).build())
                 .addAction(new Notification.Action.Builder((Icon) null, "Скрыть", dismissPending).build());
 
-        Bitmap largeIcon = loadLargeIcon(app);
+        Bitmap largeIcon = loadBitmap(app, R.drawable.freebuds_island_icon);
         if (largeIcon != null) {
             builder.setLargeIcon(largeIcon);
         }
@@ -117,35 +148,25 @@ final class LiveIslandNotifier {
             extras.putBoolean("android.requestPromotedOngoing", true);
             builder.addExtras(extras);
 
-            if (hasBattery) {
-                int barColor = battery <= 20 ? 0xFFFF453A : 0xFF34C759;
-                Notification.ProgressStyle style = new Notification.ProgressStyle()
-                        .setStyledByProgress(true)
-                        .setProgress(battery)
-                        .setProgressTrackerIcon(Icon.createWithResource(app, R.drawable.ic_charge_dot))
-                        .addProgressSegment(new Notification.ProgressStyle.Segment(100).setColor(barColor));
-                builder.setStyle(style);
+            // Always attach ProgressStyle on API 36+ so ColorOS 17 reliably promotes to Fluid Cloud
+            // even before the first Bluetooth battery level broadcast arrives.
+            int progressValue = hasBattery ? battery : 100;
+            int barColor = !hasBattery ? 0xFF6B7571 : (battery <= 20 ? 0xFFFF453A : 0xFF34C759);
+            Notification.ProgressStyle style = new Notification.ProgressStyle()
+                    .setStyledByProgress(true)
+                    .setProgress(progressValue)
+                    .addProgressSegment(new Notification.ProgressStyle.Segment(100).setColor(barColor));
+
+            if (withTrackerIcon) {
+                Bitmap trackerBmp = loadBitmap(app, R.drawable.ic_charge_dot);
+                if (trackerBmp != null) {
+                    style.setProgressTrackerIcon(Icon.createWithBitmap(trackerBmp));
+                }
             }
+            builder.setStyle(style);
         }
 
-        nm.notify(NOTIFICATION_ID, builder.build());
-
-        if (pendingDemoCancel != null) {
-            handler.removeCallbacks(pendingDemoCancel);
-            pendingDemoCancel = null;
-        }
-        if (demo && !CardState.connected(app)) {
-            pendingDemoCancel = () -> {
-                if (!CardState.connected(app)) cancel(app);
-            };
-            handler.postDelayed(pendingDemoCancel, 12000L);
-        }
-    }
-
-    static void update(Context context) {
-        if (CardState.connected(context)) {
-            show(context, false);
-        }
+        return builder.build();
     }
 
     static void cancel(Context context) {
@@ -169,9 +190,9 @@ final class LiveIslandNotifier {
         nm.createNotificationChannel(channel);
     }
 
-    private static Bitmap loadLargeIcon(Context context) {
+    private static Bitmap loadBitmap(Context context, int resId) {
         try {
-            return BitmapFactory.decodeResource(context.getResources(), R.drawable.freebuds_island_icon);
+            return BitmapFactory.decodeResource(context.getResources(), resId);
         } catch (RuntimeException ignored) {
             return null;
         }
